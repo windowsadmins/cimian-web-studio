@@ -46,6 +46,7 @@ class CatalogDetail(CatalogSummary):
     members: list[CatalogItem]
     missing: list[CatalogItem]
     extra: list[CatalogItem]
+    unnamed: list[CatalogItem]
 
 
 Key = tuple[str, str]
@@ -63,6 +64,18 @@ def _expected(index: Index, repo: Repository) -> dict[str, list[tuple[Key, str]]
     return found
 
 
+def _unnamed(index: Index, repo: Repository) -> dict[str, list[tuple[Key, str]]]:
+    """The same for the pkginfo whose name is empty or missing, so that someone
+    can find them and give them one."""
+    found: dict[str, list[tuple[Key, str]]] = {}
+    for obj in index.all(repo.id, "pkginfo"):
+        if obj.status != "ok" or (obj.name or "").strip():
+            continue
+        for name in dict.fromkeys([*obj.catalogs, catalogs.ALL]):
+            found.setdefault(name, []).append(((obj.name or "", obj.version or ""), obj.path))
+    return found
+
+
 def _actual(repo: Repository, path: str) -> list[Key]:
     read = read_contained(repo.root, path, MAX_FILE_BYTES)
     if read.raw is None:
@@ -72,6 +85,7 @@ def _actual(repo: Repository, path: str) -> list[Key]:
 
 def _build(index: Index, repo: Repository) -> list[CatalogDetail]:
     expected = _expected(index, repo)
+    unnamed = _unnamed(index, repo)
     files = {catalogs.name_of(o.path): o for o in index.all(repo.id, "catalog")}
     details: list[CatalogDetail] = []
     for name in sorted({*files, *expected}, key=lambda n: (n != catalogs.ALL, n.lower())):
@@ -86,12 +100,19 @@ def _build(index: Index, repo: Repository) -> list[CatalogDetail]:
             except (ParseError, catalogs.CatalogError, PathEscapeError, OSError) as failure:
                 error = str(failure)
         have, want = Counter(actual), Counter(k for k, _ in wanted)
+        # Whether makecatalogs keeps a pkginfo with no name depends on its
+        # release, so one is never missing, and is expected where it was kept.
+        nameless = unnamed.get(name, [])
+        for k, path in nameless:
+            if have[k] > want[k]:
+                want[k] += 1
+                paths.setdefault(k, path)
         details.append(
             CatalogDetail(
                 name=name,
                 path=obj.path if obj else None,
                 items=len(actual),
-                expected=len(wanted),
+                expected=want.total(),
                 up_to_date=error is None and obj is not None and have == want,
                 error=error if obj is not None else "Not generated yet",
                 members=[
@@ -105,6 +126,7 @@ def _build(index: Index, repo: Repository) -> list[CatalogDetail]:
                     CatalogItem(name=k[0], version=k[1], pkginfo=None)
                     for k in (have - want).elements()
                 ],
+                unnamed=[CatalogItem(name=k[0], version=k[1], pkginfo=p) for k, p in nameless],
             )
         )
     return details
