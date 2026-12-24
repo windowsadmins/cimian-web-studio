@@ -1,0 +1,6 @@
+name: Literal
+version: '1.0'
+catalogs:
+  - testing
+postinstall_script: |
+  echo '${{ not.a.variable }}'

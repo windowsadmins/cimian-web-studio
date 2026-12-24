@@ -1,0 +1,18 @@
+items:
+  - name: Variables
+    display_name: ${{ app }} Viewer
+    version: ${{ version }}
+    description: ${{ app }} build ${{ build }}
+    catalogs:
+      - ${{ channel }}
+    unattended_install: false
+    unattended_uninstall: false
+    installer:
+      location: apps/${{ app }}-${{ version }}.msi
+      type: msi
+    preinstall_script: |
+      Write-Host '${{ app }}'
+      Write-Host ${{ build }}
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: 80f1ae8649b75e2f

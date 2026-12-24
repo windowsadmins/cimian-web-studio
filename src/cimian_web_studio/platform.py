@@ -1,6 +1,7 @@
 """What a Cimian repository looks like. The only platform-specific part of scanning."""
 
-from pathlib import PureWindowsPath
+import sys
+from pathlib import Path, PureWindowsPath
 from typing import Any, cast
 
 from cimian_web_studio import catalogs
@@ -33,6 +34,33 @@ TOOL_VERSION_ARGS: dict[str, tuple[str, ...]] = {
     "makecatalogs": ("-V",),
     "makepkginfo": ("--version",),
 }
+
+
+def file_version(path: Path) -> str | None:
+    """The dated version in a Windows tool's version resource. Cimian's tools
+    print a fixed number, so this is what tells their releases apart."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    api = ctypes.WinDLL("version")
+    size = api.GetFileVersionInfoSizeW(str(path), None)
+    data = ctypes.create_string_buffer(size or 1)
+    block, length = ctypes.c_void_p(), wintypes.UINT()
+    if not (
+        size
+        and api.GetFileVersionInfoW(str(path), 0, size, data)
+        and api.VerQueryValueW(data, "\\", ctypes.byref(block), ctypes.byref(length))
+        and block.value
+        and length.value >= 16
+    ):
+        return None
+    words = (wintypes.DWORD * 4).from_address(block.value)
+    high, low = words[2], words[3]
+    return f"{high >> 16}.{high & 0xFFFF:02}.{low >> 16:02}.{low & 0xFFFF:04}"
+
+
 # Each capability a worker can offer, and the tools it needs.
 CAPABILITIES = {
     "catalog.generate": ("makecatalogs",),
@@ -131,6 +159,8 @@ def summarize(kind: str, data: Any) -> dict[str, Any]:
     if not isinstance(data, dict):
         return {}
     mapping = cast(dict[str, Any], data)
+    if kind == "pkginfo":
+        mapping = catalogs.with_variables(mapping)
     summary: dict[str, Any] = {
         "name": _text(mapping.get("name")),
         "version": _text(mapping.get("version")),

@@ -31,6 +31,13 @@ python3 -I tests/fixtures/build_repo_fixture.py
 `catalogs/` is empty for now. The catalogs slice (S26) fills it with real
 Cimian `makecatalogs` output, generated on Windows.
 
+## `makecatalogs/`
+
+`repo/` is a made-up pkgsinfo covering what `makecatalogs` versions do
+differently. `old/`, `release/` and `next/` hold the catalogs written from it by
+`makecatalogs` 2026.11.19.1415, 2026.12.15.1739 and a 2026.12.24 build of main,
+built and run on Windows. `pkgsinfo/next-only` is read only by the last.
+
 ## `codec/`
 
 The single files from the codec spike, used by codec round-trip tests.

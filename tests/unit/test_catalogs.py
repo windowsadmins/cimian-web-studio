@@ -74,15 +74,15 @@ def studio(tmp_path: Path, root: Path) -> Iterator[TestClient]:
     yield from make_studio(tmp_path, root)
 
 
-def sources(root: Path) -> list[dict[str, Any]]:
-    return [load(p.read_bytes()).data for p in sorted((root / "pkgsinfo").rglob("*.yaml"))]
+def sources(root: Path) -> list[bytes]:
+    return [p.read_bytes() for p in sorted((root / "pkgsinfo").rglob("*.yaml"))]
 
 
 def generated(root: Path, tmp_path: Path) -> Path:
     """The catalogs the studio's model of makecatalogs writes for this repository."""
     out = tmp_path / "out"
     out.mkdir()
-    items = [catalogs.expected_item(s) for s in sources(root)]
+    items = [i for s in sources(root) if (i := catalogs.expected_item(s, catalogs.DROPPING))]
     named: dict[str, list[dict[str, Any]]] = {catalogs.ALL: items}
     for item in items:
         for name in item.get("catalogs", []):
@@ -97,7 +97,7 @@ def generated(root: Path, tmp_path: Path) -> Path:
 
 def test_the_fixture_catalogs_pass_the_check(root: Path, tmp_path: Path) -> None:
     out = generated(root, tmp_path)
-    assert catalogs.check_output(out, sources(root)) == {
+    assert catalogs.check_output(out, sources(root), "") == {
         "All": 8,
         "production": 4,
         "testing": 8,
@@ -105,17 +105,18 @@ def test_the_fixture_catalogs_pass_the_check(root: Path, tmp_path: Path) -> None
 
 
 def test_makecatalogs_keeps_its_model_adds_defaults_and_drops_the_rest(root: Path) -> None:
-    editor = load((root / "pkgsinfo/apps/creative/ExampleEditor-2.10.yaml").read_bytes()).data
-    item = catalogs.expected_item(editor)
-    assert catalogs.dropped_keys(editor) == {"installed_size", "x_unknown_site_key"}
+    editor = (root / "pkgsinfo/apps/creative/ExampleEditor-2.10.yaml").read_bytes()
+    item = catalogs.expected_item(editor, catalogs.DROPPING)
+    assert item is not None
+    dropped = catalogs.dropped_keys(load(editor).data, catalogs.DROPPING)
+    assert dropped == {"installed_size", "x_unknown_site_key"}
     assert item["version"] == "2.10" and item["minimum_os_version"] == "10.0.19045"
     assert item["OnDemand"] is False and item["recurring"] is False
     assert item["unattended_install"] is False and item["unattended_uninstall"] is False
     assert len(item["loop_fingerprint"]) == 16
-    duplicate = load(
-        (root / "pkgsinfo/apps/browsers/duplicates/ExampleBrowser-136.0.yaml").read_bytes()
-    ).data
-    assert "notes" not in catalogs.expected_item(duplicate)
+    duplicate = root / "pkgsinfo/apps/browsers/duplicates/ExampleBrowser-136.0.yaml"
+    listed = catalogs.expected_item(duplicate.read_bytes(), catalogs.NEXT)
+    assert listed is not None and "notes" not in listed
 
 
 @pytest.mark.parametrize(
@@ -143,7 +144,7 @@ def test_catalogs_must_be_exactly_what_makecatalogs_writes(
     target = out / "production.yaml"
     target.write_bytes(rewrite(target.read_bytes()))
     with pytest.raises(catalogs.CatalogError, match=r"production\.yaml cannot be read") as error:
-        catalogs.check_output(out, sources(root))
+        catalogs.check_output(out, sources(root), "")
     assert reason in str(error.value)
 
 
@@ -244,7 +245,8 @@ def test_a_broken_pkginfo_fails_generation_and_keeps_the_last_catalogs(
         ('item["loop_fingerprint"] = "0" * 16', "", "does not match any pkginfo"),
         (
             "",
-            'catalogs["All"].append(model.expected_item({"name": "Injected", "version": "1"}))',
+            'catalogs["All"].append('
+            'model.expected_item(b"name: Injected\\nversion: 1", model.DROPPING))',
             "Injected 1 does not",
         ),
         ("", 'catalogs["All"].pop()', "is missing"),
@@ -369,7 +371,8 @@ def test_the_studio_model_matches_makecatalogs_byte_for_byte(root: Path) -> None
             continue
         raw = path.read_bytes()
         assert catalogs.render(catalogs.canonical(raw)) == raw
-    assert catalogs.check_output(root / "catalogs", sources(root)) == {
+    version = Tools.probe().versions["makecatalogs"]
+    assert catalogs.check_output(root / "catalogs", sources(root), version) == {
         "All": 8,
         "production": 4,
         "testing": 8,

@@ -1,0 +1,46 @@
+# Shapes of carried values that YAML emitters tend to write differently.
+name: Shapes
+version: '1.0'
+description: 'colon: and # hash'
+developer: '@leading'
+catalogs:
+  - testing
+x_deep:
+  - - - 1
+      - 2
+    - 3
+  - - a: 1
+      b:
+        - - c
+          - d: e
+            f: g
+        - h
+    - i
+  - []
+  - key:
+      - - nested
+    other: 1
+x_blank_entries:
+  - ~
+  -
+  - ''
+x_blank_in_map:
+  a:
+  b: ~
+x_keep: |+
+  kept
+
+x_folded_strip: >-
+  one
+  two
+x_indented: |2
+    leads with spaces
+  and not
+"needs: quoting": 1
+x_wrapped: this plain value is written
+  over two lines
+x_cjk: 中文
+x_escapes: "bell\a nbsp\_ e\u00e9"
+x_trailing_space: "ends "
+x_dash: "- not a list"
+x_number_keys: {1: a, 2: b}

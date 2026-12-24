@@ -1,0 +1,30 @@
+name: Variables
+version: ${{ version }}
+display_name: "${{ app }} Viewer"
+description: ${{ app }} build ${{ build }}
+catalogs:
+  - ${{ channel }}
+variables:
+  app: Example
+  version: "1.10"
+  build: 600
+  channel: testing
+  quoted: '007'
+  flag: true
+  multi: "a\nb"
+installer:
+  type: msi
+  location: apps/${{ app }}-${{ version }}.msi
+x_whole_plain: ${{ build }}
+x_whole_quoted: ${{ version }}
+x_whole_single: ${{ quoted }}
+x_in_double: "${{ build }}"
+x_in_single: 'n=${{ build }}'
+x_mixed: v${{ build }}
+x_two: ${{ app }}${{ build }}
+x_flag: ${{flag}}
+x_multi: ${{ multi }}
+x_${{ app }}: key too
+preinstall_script: |
+  Write-Host '${{ app }}'
+  Write-Host ${{ build }}

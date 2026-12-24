@@ -1,0 +1,13 @@
+name: TypedVariables
+version: '1.0'
+catalogs:
+  - testing
+variables:
+  timeout: 600
+  yes: true
+  size: "2048"
+unattended_install: ${{ yes }}
+installer_timeout: ${{ timeout }}
+installer:
+  type: msi
+  size: ${{ size }}
