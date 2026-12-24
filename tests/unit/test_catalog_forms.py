@@ -72,7 +72,7 @@ def test_the_version_chooses_the_form(version: str, form: catalogs.Form) -> None
     "old,new",
     [
         (b"x_int: 007", b"x_int: 7"),
-        (b"x_quoted_number: \"5\"", b"x_quoted_number: 5"),
+        (b'x_quoted_number: "5"', b"x_quoted_number: 5"),
         (b"x_flow_list: [a, 'b', \"c\"]", b"x_flow_list: [a, b, c]"),
         (b"      x_removal: soon", b"      x_removal: later"),
         (b"    x_int: 007\r\n    x_float: 1.50\r\n", b"    x_float: 1.50\r\n    x_int: 007\r\n"),
