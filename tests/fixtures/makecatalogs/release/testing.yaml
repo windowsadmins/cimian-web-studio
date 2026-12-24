@@ -1,0 +1,180 @@
+items:
+  - name: Carried
+    version: 2.10
+    catalogs:
+      - testing
+    installs:
+      - type: file
+        path: C:\Program Files\Carried\carried.exe
+        key_path: HKLM\Software\Carried
+      - type: directory
+        path: C:\Program Files\Carried
+    unattended_install: false
+    unattended_uninstall: false
+    unused_software_removal_info:
+      removal_days: 30
+      x_removal: soon
+    installer:
+      location: apps/Carried.exe
+      type: exe
+      x_installer: yes
+    uninstaller:
+      - type: exe
+        command: uninstall.exe /S
+        x_list:
+          - a
+    restart_action_for_uninstall: RequireRestart
+    check:
+      registry:
+        name: Carried
+        x_registry: 1
+      x_check: true
+    install_window:
+      start: 22:00
+      end: 06:00
+      x_window: weekly
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: fbe14b677b6f0bdc
+    zeta_first: plain text
+    installable_condition: hostname BEGINSWITH "LAB"
+    x_int: 007
+    x_float: 1.50
+    x_bool: Yes
+    x_null: ~
+    x_bare: 
+    x_empty: ''
+    x_single: 'it''s single'
+    x_double: "tab	here"
+    x_quoted_number: "5"
+    x_multi: "one\ntwo"
+    x_folded: >
+      folded one folded two
+
+      after a gap
+    x_literal: |-
+      line one
+
+      line three
+    x_flow_list: [a, 'b', "c"]
+    x_flow_map: {k: v, n: 2}
+    x_empty_list: []
+    x_empty_map: {}
+    x_nested:
+      notes: kept below the top
+      _private: kept below the top
+      variables: kept below the top
+      list:
+        - name: entry
+          deeper:
+            - 1
+            - - 2
+              - 3
+    x_long: This is a long value that goes on well past eighty columns so that any line folding by the emitter would show up in the generated catalog output here.
+    x_unicode: Café déjà vu
+    quoted key: value
+  - name: EmptyModel
+    version: 1.0
+    catalogs:
+      - testing
+    unattended_install: false
+    unattended_uninstall: false
+    installer: {x_only: here}
+    check: {x_only: here}
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: 1c7229a495a938b0
+  - name: Literal
+    version: 1.0
+    catalogs:
+      - testing
+    unattended_install: false
+    unattended_uninstall: false
+    postinstall_script: |
+      echo '${{ not.a.variable }}'
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: 6b8d010c91174fc4
+  - version: 1.0
+    catalogs:
+      - testing
+    unattended_install: false
+    unattended_uninstall: false
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: d7cb3fdbbec16a22
+    x_nameless: true
+  - name: Plain
+    version: 1.0
+    description: |-
+      Known keys only.
+
+      End.
+    catalogs:
+      - testing
+      - production
+    unattended_install: false
+    unattended_uninstall: false
+    installer:
+      location: apps/Plain-1.0.msi
+      type: msi
+      size: 1024
+    preinstall_script: |
+      Write-Host 'one'
+
+
+      Write-Host 'two'
+    restart_action_for_uninstall: RequireLogout
+    restart_action: RequireRestart
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: 645dfa73001142b5
+    installable_condition: arch == "x64"
+  - name: Shapes
+    version: 1.0
+    description: 'colon: and # hash'
+    catalogs:
+      - testing
+    developer: '@leading'
+    unattended_install: false
+    unattended_uninstall: false
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: 88418dddd84e1377
+    x_deep:
+      - - - 1
+          - 2
+        - 3
+      - - a: 1
+          b:
+            - - c
+              - d: e
+                f: g
+            - h
+        - i
+      - []
+      - key:
+          - - nested
+        other: 1
+    x_blank_entries:
+      - ~
+      - 
+      - ''
+    x_blank_in_map:
+      a: 
+      b: ~
+    x_keep: |+
+      kept
+
+    x_folded_strip: >-
+      one two
+    x_indented: |2
+        leads with spaces
+      and not
+    'needs: quoting': 1
+    x_wrapped: this plain value is written over two lines
+    x_cjk: 中文
+    x_escapes: "bell\a nbsp  eé"
+    x_trailing_space: "ends "
+    x_dash: "- not a list"
+    x_number_keys: {1: a, 2: b}

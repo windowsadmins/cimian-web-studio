@@ -1,0 +1,27 @@
+items:
+  - name: Plain
+    version: 1.0
+    description: |-
+      Known keys only.
+
+      End.
+    catalogs:
+      - testing
+      - production
+    unattended_install: false
+    unattended_uninstall: false
+    installer:
+      location: apps/Plain-1.0.msi
+      type: msi
+      size: 1024
+    preinstall_script: |
+      Write-Host 'one'
+
+
+      Write-Host 'two'
+    restart_action_for_uninstall: RequireLogout
+    restart_action: RequireRestart
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: 645dfa73001142b5
+    installable_condition: arch == "x64"

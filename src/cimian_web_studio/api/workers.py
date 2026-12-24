@@ -359,7 +359,7 @@ def complete(request: Request, job_id: str, body: Completion, worker: Worker) ->
                 request, job, folder / spec.outputs, body.artifacts, spec.outputs
             )
             try:
-                result["applied"] = _apply(request, worker, job, private)
+                result["applied"] = _apply(request, worker, job, private, body.tool_version)
             finally:
                 shutil.rmtree(private.parent, ignore_errors=True)
         except CancelledApplyError, SwapAbortedError:
@@ -460,22 +460,21 @@ class CancelledApplyError(Exception):
     """Cancellation was asked for before the swap."""
 
 
-def _sources(repo: Repository, index: Index) -> list[dict[str, Any]]:
-    """Every readable pkginfo as the studio reads it, to check generated catalogs by."""
-    found: list[dict[str, Any]] = []
+def _sources(repo: Repository, index: Index) -> list[bytes]:
+    """Every readable pkginfo file, to check generated catalogs by."""
+    found: list[bytes] = []
     for obj in index.all(repo.id, "pkginfo"):
         if obj.status != "ok":
             continue
         read = read_contained(repo.root, obj.path, MAX_INPUT_FILE_BYTES)
-        if read.raw is None:
-            continue
-        data = load(read.raw).data
-        if isinstance(data, dict):
-            found.append(cast(dict[str, Any], data))
+        if read.raw is not None:
+            found.append(read.raw)
     return found
 
 
-def _apply(request: Request, worker: WorkerEntry, job: Job, output: Path) -> dict[str, Any]:
+def _apply(
+    request: Request, worker: WorkerEntry, job: Job, output: Path, tool_version: str
+) -> dict[str, Any]:
     """Check a job's outputs and swap them into the repository. Raises before
     touching anything if the repository moved on or the outputs fail the check."""
     op = _runner(request).operations[job.operation]
@@ -489,7 +488,7 @@ def _apply(request: Request, worker: WorkerEntry, job: Job, output: Path) -> dic
     scan(repo, index)
     if repository_revision(index, repo) != job.input_revision:
         raise ValueError("the repository changed while the job ran; start it again")
-    summary = spec.check(output, _sources(repo, index)) if spec.check else {}
+    summary = spec.check(output, _sources(repo, index), tool_version) if spec.check else {}
     store = _store(request)
 
     def still_wanted() -> bool:

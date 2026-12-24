@@ -1,0 +1,8 @@
+name: EmptyModel
+version: '1.0'
+catalogs:
+  - testing
+check:
+  x_only: here
+installer:
+  x_only: here

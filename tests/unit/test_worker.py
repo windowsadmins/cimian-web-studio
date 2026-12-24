@@ -33,7 +33,6 @@ BROKEN_PKGINFO = "pkgsinfo/invalid"
 FAKE_TOOL = """
 import os, sys, pathlib
 from cimian_web_studio import catalogs as model
-from cimian_web_studio.codec import load
 if sys.argv[1] == "-V":
     print("9.9.9-test")
     sys.exit(0)
@@ -47,7 +46,8 @@ for path in sorted((staging / "pkgsinfo").rglob("*")):
     if not path.is_file() or path.suffix not in (".yaml", ".yml"):
         continue
     try:
-        item = model.expected_item(load(path.read_bytes()).data)
+        item = model.expected_item(path.read_bytes(), model.DROPPING)
+        assert item is not None
     except Exception:
         broken.append(path.name)
         continue

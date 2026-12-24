@@ -130,7 +130,7 @@ tools, are refused with the capability they need instead of waiting in a queue.
 
 Jobs that need Cimian's own tools run on a worker: `cwsctl worker run` on a
 Windows machine with Cimian installed. The worker connects out to the studio,
-reports its Windows version and the version of each tool it finds, and runs
+reports its Windows version and the file version of each tool it finds, and runs
 only `makecatalogs.exe` from `C:\Program Files\Cimian`, with fixed arguments,
 in a fresh staging folder per job. It sends back the output files with their
 SHA-256 hashes, and the studio checks every hash before it records a result.
@@ -180,16 +180,27 @@ pkginfo. Generate catalogs runs
 against the repository's pkginfo, at the revision the job started from.
 
 The studio does not trust the worker with what clients install. `makecatalogs`
-reads each pkginfo into its own model: it keeps only the fields that model
-declares, drops every other key at any depth (such as `notes`, `_metadata` or a
-site's own keys), and writes `unattended_install`, `unattended_uninstall`,
-`OnDemand` and `recurring` as `false` when a pkginfo leaves them out. It also
-stamps every item with `loop_fingerprint`, a hash of the item itself. The studio
-builds the same item from its own reading of the pkginfo, fingerprint included,
-and requires every catalog file to be exactly those bytes, in the form
-`makecatalogs` writes. Values must match in type too, so `true` never passes
-for `1`. Each catalog must hold exactly the pkginfo that list it, and no other
-catalog may appear.
+reads each pkginfo into its own model, writes `unattended_install`,
+`unattended_uninstall`, `OnDemand` and `recurring` as `false` when a pkginfo
+leaves them out, and stamps every item with `loop_fingerprint`, a hash of the
+item itself. The studio builds the same item from its own reading of the
+pkginfo, fingerprint included, and requires every catalog file to be exactly
+those bytes, in the form `makecatalogs` writes. Values must match in type too,
+so `true` never passes for `1`. Each catalog must hold exactly the pkginfo that
+list it, and no other catalog may appear.
+
+What `makecatalogs` does with the rest of a pkginfo depends on its version, so
+the worker reports the dated file version of the program, and the studio checks
+against that one form:
+
+| Cimian | Catalogs |
+| --- | --- |
+| Before 2026.12.10 | Keys outside the model are dropped, at any depth. |
+| 2026.12.10 to 2026.12.23 | Those keys are copied, except top-level `notes` and keys starting with `_`. |
+| 2026.12.24 and later | Also: `${{ name }}` variables are replaced, `variables` is left out, and so is a pkginfo with no name. |
+
+A worker that reports no dated version is held to the first form. Update the
+worker together with the studio, or catalogs from newer Cimian are refused.
 
 The check and the swap use the same private copy of the files, so nothing
 uploaded afterwards is applied. The studio then swaps the catalogs into
@@ -218,7 +229,7 @@ the job and leaves the existing catalogs in place:
 - A pkginfo that lists the same catalog twice, in any capitalisation.
   `makecatalogs` writes the item once and refers back to it with a YAML alias.
 - Text with characters outside the Basic Multilingual Plane, such as emoji, or
-  with tabs.
+  a tab in a text field `makecatalogs` knows.
 - `force_install_after_date`.
 
 ## Sign-in

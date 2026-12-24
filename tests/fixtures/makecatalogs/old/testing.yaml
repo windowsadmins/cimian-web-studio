@@ -1,0 +1,93 @@
+items:
+  - name: Carried
+    version: 2.10
+    catalogs:
+      - testing
+    installs:
+      - type: file
+        path: C:\Program Files\Carried\carried.exe
+      - type: directory
+        path: C:\Program Files\Carried
+    unattended_install: false
+    unattended_uninstall: false
+    unused_software_removal_info:
+      removal_days: 30
+    installer:
+      location: apps/Carried.exe
+      type: exe
+    uninstaller:
+      - type: exe
+    check:
+      registry:
+        name: Carried
+    install_window:
+      start: 22:00
+      end: 06:00
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: c5fccf908a964bd9
+  - name: EmptyModel
+    version: 1.0
+    catalogs:
+      - testing
+    unattended_install: false
+    unattended_uninstall: false
+    installer: {}
+    check: {}
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: cfae3ea327adb540
+  - name: Literal
+    version: 1.0
+    catalogs:
+      - testing
+    unattended_install: false
+    unattended_uninstall: false
+    postinstall_script: |
+      echo '${{ not.a.variable }}'
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: 6b8d010c91174fc4
+  - version: 1.0
+    catalogs:
+      - testing
+    unattended_install: false
+    unattended_uninstall: false
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: f96ddfbf7d304a5d
+  - name: Plain
+    version: 1.0
+    description: |-
+      Known keys only.
+
+      End.
+    catalogs:
+      - testing
+      - production
+    unattended_install: false
+    unattended_uninstall: false
+    installer:
+      location: apps/Plain-1.0.msi
+      type: msi
+      size: 1024
+    preinstall_script: |
+      Write-Host 'one'
+
+
+      Write-Host 'two'
+    restart_action: RequireRestart
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: a84ee58ee00eae9c
+  - name: Shapes
+    version: 1.0
+    description: 'colon: and # hash'
+    catalogs:
+      - testing
+    developer: '@leading'
+    unattended_install: false
+    unattended_uninstall: false
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: 2a220a328e37171e

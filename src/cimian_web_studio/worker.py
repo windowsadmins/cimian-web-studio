@@ -72,9 +72,10 @@ class Tools:
                 )
             except OSError, subprocess.TimeoutExpired:
                 continue
-            version = (done.stdout or done.stderr).strip().splitlines()
+            printed = (done.stdout or done.stderr).strip().splitlines()
             found.paths[name] = path
-            found.versions[name] = version[0][:80] if version else "unknown"
+            version = platform.file_version(path) or (printed[0] if printed else "unknown")
+            found.versions[name] = version[:80]
         return found
 
     def capabilities(self) -> list[str]:

@@ -1,0 +1,4 @@
+version: '1.0'
+catalogs:
+  - testing
+x_nameless: true

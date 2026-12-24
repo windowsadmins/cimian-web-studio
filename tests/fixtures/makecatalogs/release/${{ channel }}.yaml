@@ -1,0 +1,36 @@
+items:
+  - name: Variables
+    display_name: ${{ app }} Viewer
+    version: ${{ version }}
+    description: ${{ app }} build ${{ build }}
+    catalogs:
+      - ${{ channel }}
+    unattended_install: false
+    unattended_uninstall: false
+    installer:
+      location: apps/${{ app }}-${{ version }}.msi
+      type: msi
+    preinstall_script: |
+      Write-Host '${{ app }}'
+      Write-Host ${{ build }}
+    OnDemand: false
+    recurring: false
+    loop_fingerprint: b5b079cf5ae6abb3
+    variables:
+      app: Example
+      version: "1.10"
+      build: 600
+      channel: testing
+      quoted: '007'
+      flag: true
+      multi: "a\nb"
+    x_whole_plain: ${{ build }}
+    x_whole_quoted: ${{ version }}
+    x_whole_single: ${{ quoted }}
+    x_in_double: "${{ build }}"
+    x_in_single: 'n=${{ build }}'
+    x_mixed: v${{ build }}
+    x_two: ${{ app }}${{ build }}
+    x_flag: ${{flag}}
+    x_multi: ${{ multi }}
+    x_${{ app }}: key too

@@ -1,0 +1,18 @@
+name: Plain
+version: '1.0'
+description: "Known keys only.\n\n\n\nEnd."
+catalogs:
+  - testing
+  - production
+installer:
+  type: msi
+  location: apps/Plain-1.0.msi
+  size: 1024
+installable_condition: arch == "x64"
+restart_action: RequireRestart
+restart_action_for_uninstall: RequireLogout
+preinstall_script: |
+  Write-Host 'one'
+
+
+  Write-Host 'two'
