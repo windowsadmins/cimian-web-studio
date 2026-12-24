@@ -1,0 +1,127 @@
+name: Release
+
+# A version tag, YYYY.MM.DD.HHMM, matching pyproject.toml, builds and publishes
+# the artifacts from that commit: the container image (to GitHub's registry),
+# the Python package, and a GitHub release with notes and a Compose file pinned
+# to the image. Nothing else starts this workflow. CI runs only on
+# ubuntu-latest; the Windows worker zip is built on a Windows machine and added to the
+# release with scripts/attach-worker-zip.ps1.
+on:
+  push:
+    tags:
+      - "[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].[0-9][0-9][0-9][0-9]"
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          enable-cache: false
+      - run: scripts/release-version.sh "$GITHUB_REF_NAME"
+
+  python:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          enable-cache: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          version: 10
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - run: uv python install 3.14
+      - run: cd web && pnpm install --frozen-lockfile && pnpm build
+      - run: uv build --out-dir dist
+      - run: scripts/check-package.sh dist/*.whl "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: python
+          path: dist/
+
+  image:
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: docker build -t studio:release .
+      - run: deploy/smoke.sh studio:release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - id: push
+        run: |
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          docker tag studio:release "$image:$GITHUB_REF_NAME"
+          docker push "$image:$GITHUB_REF_NAME"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$image:$GITHUB_REF_NAME")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: [python, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: artifacts
+      - env:
+          IMAGE: ${{ needs.image.outputs.digest }}
+        run: |
+          sed "s|^    image: .*|    image: \${STUDIO_IMAGE:-$IMAGE}|" deploy/compose.yaml > compose.yaml
+          grep -qF "$IMAGE" compose.yaml
+          cat > notes.md <<NOTES
+          The attached compose.yaml is pinned to this release's image:
+
+          \`\`\`
+          STUDIO_IMAGE=$IMAGE
+          \`\`\`
+
+          See docs/install.md. The Windows worker zip is attached once it is built on Windows. Nothing in it is signed.
+          NOTES
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" --verify-tag
+          --title "Cimian Web Studio $GITHUB_REF_NAME"
+          --generate-notes --notes-file notes.md
+          artifacts/python/* compose.yaml
+
+  pypi:
+    # Publishes only when the repository variable PUBLISH_PYPI is "true" and
+    # PyPI trusts this workflow (trusted publishing; no token is stored here).
+    needs: release
+    if: vars.PUBLISH_PYPI == 'true'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: python
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
