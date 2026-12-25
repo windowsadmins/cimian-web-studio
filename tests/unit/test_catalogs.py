@@ -355,6 +355,28 @@ def test_catalogs_view_shows_membership_and_what_is_out_of_date(
     assert studio.get("/api/repositories/fixture/catalogs/nope").status_code == 404
 
 
+def test_a_pkginfo_with_no_name_is_shown(studio: TestClient, root: Path) -> None:
+    body = "version: '1.0'\ncatalogs:\n- testing\n"
+    (root / "pkgsinfo" / "Blank-1.0.yaml").write_text("name: ''\n" + body)
+    (root / "pkgsinfo" / "Nameless-1.0.yaml").write_text(body)
+    studio.post("/api/repositories/fixture/rescan").raise_for_status()
+    testing = studio.get("/api/repositories/fixture/catalogs/testing").json()
+    assert [u["pkginfo"] for u in testing["unnamed"]] == [
+        "pkgsinfo/Blank-1.0.yaml",
+        "pkgsinfo/Nameless-1.0.yaml",
+    ]
+    # Some makecatalogs releases leave these out, so they are never "missing".
+    assert not [m for m in testing["missing"] if not m["name"]]
+    # An older one keeps them, and then they are members, not extra entries.
+    (root / "catalogs" / "testing.yaml").write_text(
+        "items:\n- name: ''\n  version: '1.0'\n- version: '1.0'\n"
+    )
+    studio.post("/api/repositories/fixture/rescan").raise_for_status()
+    testing = studio.get("/api/repositories/fixture/catalogs/testing").json()
+    assert not [m for m in testing["extra"] if not m["name"]]
+    assert len(testing["members"]) == 2 and all(m["pkginfo"] for m in testing["members"])
+
+
 # The real makecatalogs, on Windows.
 
 
