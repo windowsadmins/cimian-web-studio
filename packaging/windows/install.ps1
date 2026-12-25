@@ -53,7 +53,21 @@ if (-not $NoTask) {
     if ($existing) { Stop-ScheduledTask -TaskPath $TaskPath -TaskName $TaskName }
 }
 
+# Ends every process started from the install folder. Stopping the task ends the
+# venv launcher, but the Python it started can outlive it and hold files open.
+function Stop-WorkerProcess {
+    for ($i = 0; $i -lt 20; $i++) {
+        $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+            $_.Path -and $_.Path.StartsWith("$Prefix\", [StringComparison]::OrdinalIgnoreCase)
+        })
+        if (-not $running) { return }
+        $running | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Milliseconds 500
+    }
+}
+
 # The program folder: replaced whole, so an upgrade leaves nothing behind.
+Stop-WorkerProcess
 if (Test-Path $Prefix) { Remove-Item -Recurse -Force $Prefix }
 Copy-Item -Recurse $source $Prefix
 $python = Get-ChildItem (Join-Path $Prefix 'python') -Directory -Filter 'cpython-*' |
