@@ -58,6 +58,17 @@ studio.
 To upgrade, change `STUDIO_IMAGE` to the new release's digest and run
 `docker compose up -d --wait` again.
 
+## Releases
+
+Each release on GitHub lists the image digest to put in `STUDIO_IMAGE`, and
+carries a `compose.yaml` already pinned to it and the Python package. The Windows
+worker zip is built on Windows and added with
+`scripts\attach-worker-zip.ps1 -Tag <tag>`, since CI runs only on Linux.
+
+A release is a tag named for its date and time, `YYYY.MM.DD.HHMM`, the same as
+the version in `pyproject.toml`. Set that version, merge it, then tag the merged
+commit. The Release workflow runs only for such a tag and stops if the two differ.
+
 ## The Windows worker (optional)
 
 Catalog generation and package import run on a Windows machine with Cimian
@@ -68,7 +79,7 @@ with `uv` and `pnpm`, from the repository root:
 powershell -ExecutionPolicy Bypass -File packaging\windows\build-worker-zip.ps1
 ```
 
-It writes `dist\CimianWebStudioWorker-0.1.0-win-x64.zip`. The zip holds the
+It writes `dist\CimianWebStudioWorker-<version>-win-x64.zip`. The zip holds the
 worker, with its own Python, plus `install.ps1` and `uninstall.ps1`. Nothing in
 it is signed, so check where it came from before you install it.
 
@@ -89,7 +100,7 @@ On the Windows machine, save the token in a file that only you can read, such
 as `C:\Users\you\win-1.token`. Then unpack the zip:
 
 ```powershell
-Expand-Archive CimianWebStudioWorker-0.1.0-win-x64.zip C:\Temp\cws-worker
+Expand-Archive CimianWebStudioWorker-<version>-win-x64.zip C:\Temp\cws-worker
 ```
 
 From an elevated PowerShell, install the worker with the studio's address, the
