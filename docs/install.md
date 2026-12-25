@@ -137,3 +137,16 @@ powershell -ExecutionPolicy Bypass -File "C:\Program Files\Cimian Web Studio Wor
 
 This keeps the config and token. To delete them as well, add `-RemoveData`.
 
+The worker can also be built as an MSI, with
+[cimipkg](https://github.com/windowsadmins/cimian-pkg) on PATH:
+
+```powershell
+packaging\windows\build-worker-msi.ps1
+```
+
+It installs and upgrades the same folders and task as the zip, and replaces a
+zip install in place. It takes no address or token: after a first install, write
+`worker.conf` and `worker.token` in the data folder, then start the task. Its
+entry is hidden from Programs and Features; remove it with `msiexec /x` and its
+product code, or with Cimian.
+
