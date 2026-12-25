@@ -13,6 +13,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from cimian_web_studio.api import audit as audit_routes
 from cimian_web_studio.api import catalogs as catalog_routes
@@ -25,8 +26,9 @@ from cimian_web_studio.api import uploads as upload_routes
 from cimian_web_studio.api import workers as worker_routes
 from cimian_web_studio.audit import AuditLog
 from cimian_web_studio.auth import routes as auth_routes
-from cimian_web_studio.auth.mcp import StudioTokenVerifier
+from cimian_web_studio.auth.mcp import ProviderTokens, StudioTokenVerifier
 from cimian_web_studio.auth.model import Role
+from cimian_web_studio.auth.oidc import OIDCClient
 from cimian_web_studio.auth.sessions import SessionStore
 from cimian_web_studio.changes.apply import recover
 from cimian_web_studio.changes.store import ChangeSetStore
@@ -51,6 +53,19 @@ class Health(BaseModel):
     status: str
     name: str
     version: str
+
+
+class McpPath:
+    """Serve /mcp itself. The mounted MCP app answers at /mcp/, and with the
+    workspace mounted at / a request without the slash would never reach it."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"] == f"{scope.get('root_path', '')}/mcp":
+            scope = {**scope, "path": f"{scope['path']}/"}
+        await self.app(scope, receive, send)
 
 
 def settings_from_environment() -> Settings:
@@ -80,7 +95,18 @@ def create_app(
     settings = settings if settings is not None else settings_from_environment()
     services = Services(settings)
     holder: dict[str, SessionStore] = {}
-    verifier = StudioTokenVerifier(lambda: holder.get("store")) if settings.auth.enabled else None
+    clients: dict[str, OIDCClient] = {}
+    audits: dict[str, AuditLog] = {}
+    provider = None
+    if settings.auth.mcp_scope:
+        provider = ProviderTokens(
+            settings.auth, lambda: clients.get("oidc"), lambda: audits.get("log")
+        )
+    verifier = (
+        StudioTokenVerifier(lambda: holder.get("store"), provider)
+        if settings.auth.enabled
+        else None
+    )
     mcp_app = create_mcp(services, auth=verifier).http_app(path="/")
 
     @asynccontextmanager
@@ -99,6 +125,9 @@ def create_app(
         app.state.journal_dir = settings.state_dir / "journal"
         app.state.uploads = UploadStore(settings.state_dir / "uploads")
         app.state.auth = auth_routes.AuthState.create(settings.auth, store, oidc_http)
+        audits["log"] = audit
+        if app.state.auth.client:
+            clients["oidc"] = app.state.auth.client
         app.state.settings = settings
         app.state.index = index
         services.index = index
@@ -160,7 +189,11 @@ def create_app(
     app.include_router(worker_routes.router)
     app.include_router(worker_routes.settings_router)
     # With sign-in on, MCP requests need a studio bearer token (see auth/mcp.py).
+    app.add_middleware(McpPath)
     app.mount("/mcp", mcp_app)
+    # Where an MCP client looks to find out how to sign in; empty unless configured.
+    if verifier:
+        app.router.routes.extend(verifier.get_well_known_routes())
 
     if (static_dir / "index.html").is_file():
         app.mount("/", StaticFiles(directory=static_dir, html=True), name="workspace")
