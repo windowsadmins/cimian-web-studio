@@ -61,13 +61,14 @@ To upgrade, change `STUDIO_IMAGE` to the new release's digest and run
 ## Releases
 
 Each release on GitHub lists the image digest to put in `STUDIO_IMAGE`, and
-carries a `compose.yaml` already pinned to it and the Python package. The Windows
-worker zip is built on Windows and added with
-`scripts\attach-worker-zip.ps1 -Tag <tag>`, since CI runs only on Linux.
+carries a `compose.yaml` already pinned to it, the Python package and the
+Windows worker MSI. To add a worker zip as well, run
+`scripts\attach-worker-zip.ps1 -Tag <tag>` on a Windows machine.
 
 A release is a tag named for its date and time, `YYYY.MM.DD.HHMM`, the same as
 the version in `pyproject.toml`. Set that version, merge it, then tag the merged
-commit. The Release workflow runs only for such a tag and stops if the two differ.
+commit. The Release workflow publishes only for such a tag and stops if the two
+differ. Starting it by hand is a dry run that publishes no release.
 
 ## The Windows worker (optional)
 
@@ -88,6 +89,16 @@ token and log live in `C:\ProgramData\Cimian Web Studio Worker`, which only
 SYSTEM, Administrators and the worker can read. A scheduled task,
 `\Cimian Web Studio\Worker`, starts it at boot as `NT AUTHORITY\LOCAL SERVICE`,
 never as SYSTEM or an administrator.
+
+A Windows policy that blocks unknown unsigned programs, such as the Defender
+attack surface reduction rule for low-prevalence executables, stops
+`cwsctl.exe` in this install with "Access is denied". The worker itself starts
+through Python and does not use that launcher. To run a command on such a
+machine, go through the interpreter:
+
+```powershell
+& "C:\Program Files\Cimian Web Studio Worker\venv\Scripts\python.exe" -m cimian_web_studio --version
+```
 
 Make a token for the worker on any machine with `cwsctl`. Add the
 `[[workers]]` lines it prints to `studio.toml`:
