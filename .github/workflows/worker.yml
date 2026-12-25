@@ -1,0 +1,92 @@
+name: Worker installer
+
+# Builds the Windows worker MSI, installs it on the runner and starts the worker. The
+# release workflow calls this; pull requests that touch the packaging run it too.
+# Its token can only read.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+  pull_request:
+    paths:
+      - ".github/workflows/worker.yml"
+      - "packaging/**"
+      - "pyproject.toml"
+      - "uv.lock"
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - id: version
+        shell: bash
+        env:
+          INPUT: ${{ inputs.version }}
+        run: |
+          version=${INPUT:-$(sed -n 's/^version = "\([^"]*\)".*/\1/p' pyproject.toml)}
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          enable-cache: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          version: 10
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Download cimipkg
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Pinned release and the SHA-256 of its x64 zip; change both together.
+          CIMIPKG_TAG: v2026.10.16.0732
+          CIMIPKG_SHA256: 846be2d817c77cc2e95ba9ad0385415416f3244180e7bb83523108ae331a40ce
+        run: |
+          New-Item -ItemType Directory -Path tools -Force | Out-Null
+          gh release download $env:CIMIPKG_TAG --repo windowsadmins/cimian-pkg --pattern cimipkg-win-x64.zip --dir tools
+          if ($LASTEXITCODE -ne 0) { throw "cimipkg download failed" }
+          $hash = (Get-FileHash tools/cimipkg-win-x64.zip -Algorithm SHA256).Hash
+          if ($hash -ne $env:CIMIPKG_SHA256) { throw "cimipkg checksum mismatch: $hash" }
+          Expand-Archive -Path tools/cimipkg-win-x64.zip -DestinationPath tools -Force
+          if (-not (Test-Path tools/cimipkg.exe)) { throw "cimipkg.exe is not in the zip" }
+      - name: Build the worker MSI
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./packaging/windows/build-worker-msi.ps1 -Version $env:VERSION -Cimipkg "$PWD\tools\cimipkg.exe"
+      - name: Install, start and remove the MSI
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          function Invoke-Msi([string]$Action) {
+            $msi = (Resolve-Path dist\*.msi).Path
+            $run = Start-Process msiexec.exe -ArgumentList $Action, "`"$msi`"", '/qn', '/l*v', 'msi.log' -Wait -PassThru
+            if ($run.ExitCode -ne 0) { Get-Content msi.log -Tail 100; throw "msiexec $Action returned $($run.ExitCode)" }
+          }
+          $prefix = "$env:ProgramFiles\Cimian Web Studio Worker"
+          Invoke-Msi '/i'
+          Start-Sleep -Seconds 30
+          $state = (Get-ScheduledTask -TaskPath '\Cimian Web Studio\' -TaskName Worker).State
+          if ($state -ne 'Running') { throw "The worker task is $state" }
+          # With no worker.conf the worker says so and waits.
+          $log = Get-Content -Raw "$env:ProgramData\Cimian Web Studio Worker\logs\worker.log"
+          if ($log -notmatch 'worker\.conf is missing') { throw "Unexpected worker log: $log" }
+          $reported = & "$prefix\venv\Scripts\python.exe" -m cimian_web_studio --version
+          $plain = $env:VERSION -replace '(^|\.)0+(?=\d)', '$1'
+          if ($reported -ne "cwsctl $plain") { throw "The installed worker reports '$reported'" }
+          Invoke-Msi '/x'
+          if (Test-Path $prefix) { throw "$prefix is left after uninstall" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: worker
+          path: dist/*.msi
+          if-no-files-found: error

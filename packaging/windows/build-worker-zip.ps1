@@ -46,6 +46,10 @@ try {
     $tree = Join-Path $Stage 'worker'
     New-Item -ItemType Directory -Path $tree | Out-Null
     Invoke-Checked uv @('python', 'install', $PythonVersion, '--install-dir', "$tree\python", '--quiet')
+    # uv also makes a minor-version link to the interpreter. Copying and zipping
+    # follow it, which would ship Python twice.
+    Get-ChildItem -Force -Directory "$tree\python" | Where-Object { $_.LinkType } |
+        ForEach-Object { [IO.Directory]::Delete($_.FullName) }
     # Keep only the interpreter, not uv's own bookkeeping in the install folder.
     Get-ChildItem -Force "$tree\python" | Where-Object { $_.Name -notlike 'cpython-*' } |
         Remove-Item -Recurse -Force
