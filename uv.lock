@@ -188,7 +188,7 @@ wheels = [
 
 [[package]]
 name = "cimian-web-studio"
-version = "0.1.0"
+version = "2026.12.24.1733"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
