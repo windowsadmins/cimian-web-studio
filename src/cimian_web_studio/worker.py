@@ -141,6 +141,9 @@ def _sha256(path: Path) -> str:
 
 # The system tool folders the platform tools call into (pkgutil, hdiutil, …).
 TOOL_PATH = os.defpath if sys.platform == "win32" else "/usr/bin:/bin:/usr/sbin:/sbin"
+# What a Windows tool needs to find its folders. Without ProgramData, Cimian's
+# tools resolve their settings file as a relative path and fail.
+WINDOWS_ENV = ("SYSTEMROOT", "TEMP", "TMP", "PROGRAMDATA")
 
 
 def run_tool(
@@ -154,7 +157,7 @@ def run_tool(
     Its standard output goes to `stdout_file` when given, otherwise to the log."""
     env = {"PATH": TOOL_PATH, "HOME": str(staging), "LANG": "en_US.UTF-8"}
     if sys.platform == "win32":
-        env |= {k: v for k, v in os.environ.items() if k.upper() in ("SYSTEMROOT", "TEMP", "TMP")}
+        env |= {k: v for k, v in os.environ.items() if k.upper() in WINDOWS_ENV}
     options: dict[str, Any] = (
         {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}  # type: ignore[attr-defined]
         if sys.platform == "win32"
