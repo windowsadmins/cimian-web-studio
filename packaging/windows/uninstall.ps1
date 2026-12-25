@@ -26,7 +26,21 @@ if (-not $NoTask) {
         Unregister-ScheduledTask -TaskPath $TaskPath -TaskName $TaskName -Confirm:$false
     }
 }
+# Ends every process started from the install folder. Stopping the task ends the
+# venv launcher, but the Python it started can outlive it and hold files open.
+function Stop-WorkerProcess {
+    for ($i = 0; $i -lt 20; $i++) {
+        $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+            $_.Path -and $_.Path.StartsWith("$Prefix\", [StringComparison]::OrdinalIgnoreCase)
+        })
+        if (-not $running) { return }
+        $running | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Milliseconds 500
+    }
+}
+
 # The worker's Python may take a moment to exit after the task stops.
+Stop-WorkerProcess
 for ($i = 0; $i -lt 10 -and (Test-Path $Prefix); $i++) {
     try { Remove-Item -Recurse -Force $Prefix } catch { Start-Sleep -Seconds 1 }
 }
